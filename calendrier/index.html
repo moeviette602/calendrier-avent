@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Calendrier de l'Avent</title>
+<style>
+:root{
+  --gold: #f3d67a;
+  --accent:#0b3b4c;
+}
+html,body{height:100%;margin:0;padding:0;overflow:hidden;background:#08090a;font-family:system-ui,Arial;}
+#frame{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;}
+#back{
+  position:relative;
+  width:100%;
+  height:100%;
+  max-width:900px;
+  max-height:1600px;
+  background-size:cover;
+  background-position:center;
+  border-radius:10px;
+  overflow:hidden;
+  box-shadow:0 18px 80px rgba(0,0,0,0.7);
+}
+#fireflies{position:absolute;inset:0;z-index:1;pointer-events:none;}
+.overlay{position:absolute;inset:0;z-index:2;pointer-events:none;}
+.case{
+  position:absolute;
+  pointer-events:auto;
+  width:78px;height:78px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-weight:900;font-size:30px;color:var(--gold);
+  background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 6px 22px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.03);
+  transform: translate(-50%,-50%);
+  transition: transform .22s ease, box-shadow .22s ease, filter .22s;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  text-shadow: 0 6px 10px rgba(0,0,0,0.6);
+  user-select:none;
+}
+.case.small{width:64px;height:64px;font-size:24px;border-radius:10px}
+.case.locked{filter:grayscale(0.4) brightness(.72); cursor:not-allowed;}
+.case.ready{cursor:pointer; outline:none;}
+.case.opened{
+  background: linear-gradient(180deg, rgba(243,214,122,0.98), rgba(250,243,217,0.96));
+  color:#111; 
+  border:1px solid rgba(0,0,0,0.08);
+  transform: translate(-50%,-50%) scaleY(0);
+  animation: unfold 0.4s forwards;
+  box-shadow: 0 18px 40px rgba(243,214,122,0.12), inset 0 2px 0 rgba(255,255,255,0.4);
+}
+@keyframes unfold {
+  0%   { transform: translate(-50%,-50%) scaleY(0); }
+  60%  { transform: translate(-50%,-50%) scaleY(1.15); }
+  100% { transform: translate(-50%,-50%) scaleY(1); }
+}
+.case:active{transform:translate(-50%,-50%) scale(.98)}
+.halo {
+  position:absolute;border-radius:14px;pointer-events:none;
+  width:110px;height:110px;transform:translate(-50%,-50%);
+  filter:blur(12px);opacity:0.0;transition:opacity .28s ease;
+  z-index:1;
+  background: radial-gradient(circle at 40% 35%, rgba(243,214,122,0.25), rgba(243,214,122,0.08) 35%, rgba(243,214,122,0) 70%);
+}
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:60;background:rgba(0,0,0,0.55);backdrop-filter:blur(6px)}
+.card{
+  width:90%;max-width:420px;background:linear-gradient(180deg,#fff,#f7f5f0);color:#111;padding:18px;border-radius:14px;box-shadow:0 22px 70px rgba(0,0,0,0.6);text-align:center;
+}
+.card h3{margin:0 0 6px;font-size:20px;color:var(--accent)}
+.card p{white-space:pre-wrap;color:#222;margin:8px 0 0}
+.card img{width:100%;border-radius:10px;margin-top:12px}
+.closeBtn{position:absolute;right:18px;top:18px;background:transparent;border:none;font-size:22px;cursor:pointer;color:#333}
+@media (max-width:420px){
+  .case{width:60px;height:60px;font-size:22px}
+  .halo{width:86px;height:86px}
+}
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="back" role="application" aria-label="calendrier">
+    <canvas id="fireflies"></canvas>
+    <div class="overlay" id="overlay"></div>
+  </div>
+</div>
+<div id="modal" class="modal" role="dialog" aria-modal="true">
+  <div class="card" role="document">
+    <button class="closeBtn" id="closeBtn" aria-label="Fermer">✕</button>
+    <h3 id="modalTitle">Jour</h3>
+    <p id="modalText"></p>
+    <img id="modalImg" alt="Photo du jour" />
+  </div>
+</div>
+<script>
+const BACKGROUND_FILE = 'background.jpg';
+const IMAGES_FOLDER = 'images';
+const messages = [
+"Bibou on commence ce petit calendrier, juste pour te faire sourire chaque jour, y'a pas de chocolat, juste des blagues nulles et un peu de moi", "T’es chaude comme le chocolat d’hiver",
+"Bibou, si tu croises quelqu’un qui te ressemble aujourd’hui… cours, le monde n'est pas prêt pour deux toi", "Petit message du jour : t’es vraiment quelqu’un de bien",
+"J’aime quand tu ris, quand tu râles un peu, quand t’es toi.", "J’me demande souvent comment j’ai fait pour te supporter si bien puis je me rappelle que t'es attachiante",
+"Si t’étais un cadeau, j’te garderais et je mettrais “ne pas échanger”", "Tu devrais breveter ton rire ca vaut au moins 3 antidepresseurs",
+"Je crois que mon passe-temps préféré, c’est te taquiner et te voir sourire après.", "T’es comme un cookie chaud : un peu fondant, un peu craquant",
+"Petit message sans raison particulière : t’es géniale, voilà", "12 jours déjà ! T’as tenu jusqu’ici, bravo. Tu gagnes le droit de sourire bêtement",
+"Bibou, j’aime ces petits moments simples qu’on partage.", "T’es un mélange parfait entre douceur, bordel organisé et bonne humeur.",
+"Merci d’être toi", "Si tu savais à quel point tu comptes pour moi, t'arreterais de sous estimer ton importance", "Béluga, t’es un peu comme une chanson qu’on veut écouter en boucle, on aime et on s'en plaint",
+"Tu rends même les journées banales un peu spéciales.", "Bibou, souviens-toi : t’es forte, belle et t’as tout pour réussir.Je suis ta fan n°1",
+"Petit rappel : t’es incroyable, je crois en toi.", "Noël approche 🎄 et moi j’me dis juste : c’est fou t’es restée jusque là",
+"Béluga, j’aime ton côté imprévisible, ton rire et tes petits messages qui me font sourire", "Merci d’être là, d’être toi.", "Joyeux 24 Bibou 🎁 ce calendrier se termine, mais pas mes petites attentions."
+];
+
+const back = document.getElementById('back');
+back.style.backgroundImage = `url('${BACKGROUND_FILE}')`;
+const overlay = document.getElementById('overlay');
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const modalText = document.getElementById('modalText');
+const modalImg = document.getElementById('modalImg');
+const closeBtn = document.getElementById('closeBtn');
+closeBtn.onclick = ()=> modal.style.display='none';
+modal.addEventListener('click', (e)=> { if(e.target===modal) modal.style.display='none'; });
+
+const flakePositions = [
+  {x:10,y:10},{x:25,y:10},{x:40,y:10},{x:55,y:10},{x:70,y:10},{x:85,y:10},
+  {x:10,y:30},{x:25,y:30},{x:40,y:30},{x:55,y:30},{x:70,y:30},{x:85,y:30},
+  {x:10,y:50},{x:25,y:50},{x:40,y:50},{x:55,y:50},{x:70,y:50},{x:85,y:50},
+  {x:10,y:70},{x:25,y:70},{x:40,y:70},{x:55,y:70},{x:70,y:70},{x:85,y:70}
+];
+
+const todayNum = new Date().getDate();
+const LS_OPENED_DAYS = 'advent_opened_days_v1';
+const LS_LAST_OPEN_DATE = 'advent_last_open_date_v1';
+const LS_OPENED_TODAY_DAY = 'advent_opened_today_day_v1';
+
+let openedDays = JSON.parse(localStorage.getItem(LS_OPENED_DAYS) || '[]');
+let lastOpenDate = localStorage.getItem(LS_LAST_OPEN_DATE) || null;
+let openedTodayDay = localStorage.getItem(LS_OPENED_TODAY_DAY) || null;
+const todayStr = new Date().toISOString().slice(0,10);
+
+const halo = document.createElement('div');
+halo.className = 'halo';
+back.appendChild(halo);
+
+for(let i=0;i<24;i++){
+  const n = i+1;
+  const pos = flakePositions[i];
+  const el = document.createElement('button');
+  el.className = 'case';
+  el.style.left = pos.x + '%';
+  el.style.top = pos.y + '%';
+  el.setAttribute('data-day', n);
+  el.setAttribute('aria-label', 'Jour ' + n);
+  el.innerHTML = `<span aria-hidden="true">${n}</span>`;
+
+  if(n > todayNum) el.classList.add('locked');
+  else el.classList.add('ready');
+  if(openedDays.includes(n)) el.classList.add('opened');
+
+  el.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    if(n > todayNum){
+      el.animate([{transform:'translate(-50%,-50%) scale(1)'},{transform:'translate(-50%,-50%) scale(1.06)'},{transform:'translate(-50%,-50%) scale(1)'}],{duration:220});
+      return;
+    }
+    if(lastOpenDate === todayStr && openedTodayDay && Number(openedTodayDay) !== n){
+      el.animate([{transform:'translate(-50%,-50%) scale(1)'},{transform:'translate(-50%,-50%) scale(0.96)'},{transform:'translate(-50%,-50%) scale(1)'}],{duration:220});
+      alert("Une case a déjà été ouverte aujourd'hui — tu peux relire les jours déjà ouverts.");
+      return;
+    }
+    openDay(n, el);
+  });
+
+  overlay.appendChild(el);
+}
+
+function openDay(n, el){
+  const rect = el.getBoundingClientRect();
+  const backRect = back.getBoundingClientRect();
+  const cx = rect.left + rect.width/2 - backRect.left;
+  const cy = rect.top + rect.height/2 - backRect.top;
+  halo.style.left = cx + 'px';
+  halo.style.top = cy + 'px';
+  halo.style.opacity = '1';
+  setTimeout(()=> halo.style.opacity = '0', 900);
+
+  if(!openedDays.includes(n)){
+    openedDays.push(n);
+    localStorage.setItem(LS_OPENED_DAYS, JSON.stringify(openedDays));
+  }
+  localStorage.setItem(LS_LAST_OPEN_DATE, todayStr);
+  localStorage.setItem(LS_OPENED_TODAY_DAY, String(n));
+  lastOpenDate = todayStr; openedTodayDay = String(n);
+
+  document.querySelectorAll('.case').forEach(c=>{ if(Number(c.dataset.day)===n) c.classList.add('opened'); });
+
+  modalTitle.textContent = `Jour ${n}`;
+  modalText.textContent = messages[n-1] || '';
+  const imgPath = `${IMAGES_FOLDER}/day${n}.jpg`;
+  loadImageWithFallback(imgPath, n).then(src => modalImg.src = src);
+  modal.style.display = 'flex';
+}
+
+function loadImageWithFallback(path, n){
+  return new Promise(res=>{
+    const img = new Image();
+    img.onload = ()=> res(path);
+    img.onerror = ()=> {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='800' height='600'>
+        <rect width='100%' height='100%' fill='#f6f3ef'/>
+        <text x='50%' y='45%' dominant-baseline='middle' text-anchor='middle' font-size='44' fill='#333' font-family='Arial'>Photo jour ${n}</text>
+        <text x='50%' y='60%' dominant-baseline='middle' text-anchor='middle' font-size='20' fill='#666' font-family='Arial'>Placez ${IMAGES_FOLDER}/day${n}.jpg</text>
+      </svg>`;
+      res('data:image/svg+xml;utf8,' + encodeURIComponent(svg));
+    };
+    img.src = path;
+  });
+}
+
+const canvas = document.getElementById('fireflies');
+const ctx = canvas.getContext('2d');
+function resizeCanvas(){
+  canvas.width = back.clientWidth;
+  canvas.height = back.clientHeight;
+  canvas.style.width = back.clientWidth + 'px';
+  canvas.style.height = back.clientHeight + 'px';
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+const particles = [];
+for(let i=0;i<30;i++){
+  particles.push({
+    x: Math.random()*canvas.width,
+    y: Math.random()*canvas.height,
+    vx: (Math.random()-0.5)*0.25,
+    vy: 0.1 + Math.random()*0.6,
+    size: 0.6 + Math.random()*2.4,
+    base: 0.08 + Math.random()*0.18,
+    flick: 0.005 + Math.random()*0.02
+  });
+}
+let last = performance.now();
+function loop(now){
+  const dt = now - last; last = now;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(const p of particles){
+    p.x += p.vx * dt*0.06;
+    p.y += p.vy * dt*0.06;
+    if(p.y > canvas.height + 20 || p.x < -40 || p.x > canvas.width + 40){
+      p.x = Math.random()*canvas.width;
+      p.y = -10 - Math.random()*60;
+      p.vx = (Math.random()-0.5)*0.25;
+      p.vy = 0.1 + Math.random()*0.6;
+    }
+    const a = Math.max(0, Math.min(1, p.base + Math.sin(now*0.002*p.flick)*0.3));
+    const grd = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size*8);
+    grd.addColorStop(0, `rgba(255,230,150,${a})`);
+    grd.addColorStop(0.5, `rgba(255,200,90,${a*0.6})`);
+    grd.addColorStop(1, `rgba(255,200,90,0)`);
+    ctx.fillStyle = grd;
+    ctx.fillRect(p.x - p.size*8, p.y - p.size*8, p.size*16, p.size*16);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* remove bell */
+function playBell(){}
+
+const params = new URLSearchParams(location.search);
+if(params.get('test')==='1'){
+  document.querySelectorAll('.case.locked').forEach(c=>{ c.classList.remove('locked'); c.classList.add('ready'); });
+}
+
+document.addEventListener('keydown', (e)=>{
+  const k = parseInt(e.key);
+  if(!isNaN(k) && k>=0 && k<=9){
+    const day = k===0 ? 10 : k;
+    const el = document.querySelector(`.case[data-day="${day}"]`);
+    if(el && el.classList.contains('ready')) el.click();
+  }
+});
+</script>
+</body>
+</html>
+
